@@ -47,7 +47,7 @@
 
 ## 依赖补充
 
-- Python 依赖：`flask requests waitress`。
+- Python 依赖：`flask requests waitress psutil`。
 - 浏览器转码兜底需要 **FFmpeg 完整版**（含 `libx264`、`aac`、`ffprobe`）；程序自动从 PATH、WinGet Links/Packages、`third_party/ffmpeg/bin` 探测，无需手动配置。未装 FFmpeg 时直链播放不受影响，仅不兼容片源无法转码。
 
 ## 已知局限

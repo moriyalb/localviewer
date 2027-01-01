@@ -402,7 +402,15 @@ def hls_serve(mid, fname):
         m3u8 = transcode.wait_m3u8(outdir)
         if not m3u8:
             return jsonify({"ok": False, "msg": "转码初始化超时"}), 504
-        return send_file(m3u8, mimetype="application/vnd.apple.mpegurl")
+        # 读入内存后立即释放句柄：Windows 下 send_file 持有的读锁会挡住
+        # ffmpeg 用 tmp→rename 方式替换 index.m3u8（Operation not permitted）。
+        try:
+            with open(m3u8, "rb") as f:
+                data = f.read()
+        except OSError:
+            abort(404)
+        return Response(data, mimetype="application/vnd.apple.mpegurl",
+                        headers={"Cache-Control": "no-cache"})
 
     seg = os.path.join(transcode.dir_for(mid), os.path.basename(fname))
     if not os.path.isfile(seg):
@@ -450,6 +458,7 @@ if __name__ == "__main__":
     finally:
         _chk.close()
     core.init_db()
+    transcode.cleanup_on_start()
     if core.get_conn().execute("SELECT COUNT(*) c FROM movies").fetchone()["c"] == 0:
         scanner.scan()
     threading.Thread(target=_cache_worker, daemon=True).start()

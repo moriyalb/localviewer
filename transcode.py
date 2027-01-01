@@ -115,3 +115,28 @@ def wait_m3u8(outdir, timeout=12):
             return m3u8
         time.sleep(0.5)
     return None
+
+
+def cleanup_on_start():
+    """服务启动时清理上次遗留的孤儿 ffmpeg 进程与分片目录。
+
+    pythonw 被杀时其子 ffmpeg 不会自动退出，重启后内存 _jobs 已清空，
+    残留进程仍在写旧目录；若不清理，新请求会再起一个进程双写同一目录，
+    导致分片编号冲突、hls.js 报 fragError。
+    """
+    try:
+        import psutil
+        root = HLS_ROOT.lower()
+        for p in psutil.process_iter(["name", "cmdline"]):
+            try:
+                if (p.info["name"] or "").lower() in ("ffmpeg.exe", "ffmpeg"):
+                    cmd = " ".join(p.info["cmdline"] or []).lower()
+                    if root in cmd:
+                        p.kill()
+            except (psutil.Error, OSError):
+                pass
+    except Exception:
+        pass
+    if os.path.isdir(HLS_ROOT):
+        for name in os.listdir(HLS_ROOT):
+            shutil.rmtree(os.path.join(HLS_ROOT, name), ignore_errors=True)
