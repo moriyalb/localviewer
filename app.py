@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Flask 本地服务：浏览 / 筛选 / 详情 / 调起 PotPlayer / 图片代理。"""
-import os, json, subprocess, threading, webbrowser, time, datetime, traceback, sys, requests, core, scanner, tmdb
-from flask import Flask, request, jsonify, render_template, abort, send_file
+import os, re, json, subprocess, threading, webbrowser, time, datetime, traceback, sys, requests, core, scanner, tmdb, player, transcode
+from flask import Flask, request, jsonify, render_template, abort, send_file, Response
 
 app = Flask(__name__, template_folder="templates")
 
@@ -142,6 +142,16 @@ def _diag_dump():
             pass
 
 
+def _transcode_sweeper():
+    """周期回收空闲超时的 HLS 转码任务。"""
+    while True:
+        time.sleep(60)
+        try:
+            transcode.sweep()
+        except Exception:
+            pass
+
+
 @app.route("/api/diag/threads")
 def diag_threads():
     frames = sys._current_frames()
@@ -253,6 +263,16 @@ def movie_detail(mid):
     meta["genres_list"] = json.loads(meta.get("genres") or "[]")
     meta["cast_list"] = json.loads(meta.get("cast") or "[]")
     d["meta"] = meta
+
+    vlist = d.get("videos") or []
+    if vlist:
+        src = player.resolve_video(d["folder"], vlist[0])
+        probe = player.probe_codec_cached(src) if src else None
+        d["assess"] = player.assess(vlist[0], probe)
+        d["subtitles"] = player.find_subtitles(d["folder"], vlist[0])
+    else:
+        d["assess"] = {"direct": False, "reason": "无视频文件", "ext": "", "vcodec": "", "acodec": ""}
+        d["subtitles"] = []
     return jsonify(d)
 
 
@@ -287,6 +307,108 @@ def play():
         return jsonify({"ok": True, "target": target})
     except Exception as e:
         return jsonify({"ok": False, "msg": str(e)}), 500
+
+
+_STREAM_MIME = {
+    ".mp4": "video/mp4", ".m4v": "video/x-m4v", ".mov": "video/quicktime",
+    ".webm": "video/webm", ".mkv": "video/x-matroska", ".avi": "video/x-msvideo",
+    ".ts": "video/mp2t", ".rmvb": "audio/x-pn-realaudio", ".flv": "video/x-flv",
+}
+
+
+@app.route("/api/stream")
+def stream():
+    """本地视频直链流，支持 HTTP Range(206)，供浏览器播放器拖动进度。"""
+    folder = request.args.get("folder", "")
+    video = request.args.get("video", "")
+    fp = player.resolve_video(folder, video)
+    if not fp:
+        abort(404)
+    size = os.path.getsize(fp)
+    mime = _STREAM_MIME.get(os.path.splitext(fp)[1].lower(), "application/octet-stream")
+
+    def chunk(start, end):
+        with open(fp, "rb") as f:
+            f.seek(start)
+            remaining = end - start + 1
+            while remaining > 0:
+                buf = f.read(min(1024 * 1024, remaining))
+                if not buf:
+                    break
+                yield buf
+                remaining -= len(buf)
+
+    rng = request.headers.get("Range")
+    m = re.match(r"bytes=(\d+)-(\d*)", rng or "")
+    if m:
+        start = int(m.group(1))
+        end = int(m.group(2)) if m.group(2) else size - 1
+        end = min(end, size - 1)
+        if start > end or start >= size:
+            return Response(status=416, headers={"Content-Range": f"bytes */{size}"})
+        return Response(chunk(start, end), status=206, headers={
+            "Content-Type": mime,
+            "Content-Length": str(end - start + 1),
+            "Content-Range": f"bytes {start}-{end}/{size}",
+            "Accept-Ranges": "bytes",
+        })
+    return Response(chunk(0, size - 1), headers={
+        "Content-Type": mime, "Content-Length": str(size), "Accept-Ranges": "bytes",
+    })
+
+
+@app.route("/api/subtitle")
+def subtitle():
+    """字幕转 WebVTT 后返回，供 <track> / 播放器加载。"""
+    folder = request.args.get("folder", "")
+    sub = request.args.get("file", "")
+    fp = player.resolve_subtitle(folder, sub)
+    if not fp:
+        abort(404)
+    ext = os.path.splitext(fp)[1].lower()
+    if ext in (".sub", ".idx"):
+        return jsonify({"ok": False, "msg": "图形字幕（VobSub）浏览器暂不支持"}), 415
+    try:
+        raw = player.read_subtitle_text(fp)
+    except OSError:
+        abort(404)
+    vtt = player.to_vtt(raw, ext)
+    if vtt is None:
+        return jsonify({"ok": False, "msg": "字幕格式不支持"}), 415
+    return Response(vtt, headers={
+        "Content-Type": "text/vtt; charset=utf-8", "Cache-Control": "public, max-age=86400",
+    })
+
+
+@app.route("/api/hls/<int:mid>/<fname>")
+def hls_serve(mid, fname):
+    """HLS 转码兜底：index.m3u8 触发按需转码，seg_*.ts 返回分片。"""
+    conn = core.get_conn()
+    r = conn.execute("SELECT folder, videos FROM movies WHERE id=?", (mid,)).fetchone()
+    conn.close()
+    if not r:
+        abort(404)
+    vids = json.loads(r["videos"] or "[]")
+    if not vids:
+        abort(404)
+    src = player.resolve_video(r["folder"], vids[0])
+    if not src:
+        abort(404)
+
+    if fname == "index.m3u8":
+        outdir, msg = transcode.ensure(mid, src)
+        if not outdir:
+            return jsonify({"ok": False, "msg": msg}), 503
+        m3u8 = transcode.wait_m3u8(outdir)
+        if not m3u8:
+            return jsonify({"ok": False, "msg": "转码初始化超时"}), 504
+        return send_file(m3u8, mimetype="application/vnd.apple.mpegurl")
+
+    seg = os.path.join(transcode.dir_for(mid), os.path.basename(fname))
+    if not os.path.isfile(seg):
+        abort(404)
+    transcode.touch(mid)
+    return send_file(seg, mimetype="video/MP2T")
 
 
 @app.route("/api/img")
@@ -332,6 +454,7 @@ if __name__ == "__main__":
         scanner.scan()
     threading.Thread(target=_cache_worker, daemon=True).start()
     threading.Thread(target=_diag_dump, daemon=True).start()
+    threading.Thread(target=_transcode_sweeper, daemon=True).start()
     if sys.stdout is not None and not os.environ.get("MOVIE_LIB_NO_BROWSER"):
         threading.Thread(target=lambda: (time.sleep(1.5), webbrowser.open("http://127.0.0.1:5000")), daemon=True).start()
     try:

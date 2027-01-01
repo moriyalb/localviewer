@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>本地影视库</title>
+<script src="/static/hls.min.js"></script>
 <style>
   :root{--bg:#f4f5f7;--card:#fff;--line:#e6e8ec;--text:#1f2329;--sub:#646a73;--accent:#2f6fed;--warn:#d97706;--radius:12px}
   *{box-sizing:border-box;margin:0;padding:0}
@@ -114,6 +115,8 @@
       <div class="p-overview" id="d-overview"></div>
       <div class="p-path" id="d-path"></div>
       <div class="vlist" id="d-videos"></div>
+      <div id="d-player" style="display:none;margin:12px 0"></div>
+      <div id="d-playmsg" style="display:none;margin:10px 0;font-size:13px;color:var(--warn)"></div>
       <div class="p-actions">
         <button id="d-play">用 PotPlayer 播放</button>
         <button class="ghost" id="d-copy">复制目录路径</button>
@@ -236,6 +239,61 @@ function applyDetail(m, d){
   $('d-videos').innerHTML = current.videos.length
     ? '<b>视频文件：</b><br>'+current.videos.map(v=>`<div>· ${v}</div>`).join('')
     : '<span>待下载，暂无视频文件</span>';
+  renderPlayer(m, d);
+}
+
+let currentHls = null;
+
+function destroyPlayer(){
+  if(currentHls){ try{ currentHls.destroy(); }catch(e){} currentHls=null; }
+  const box=$('d-player'); if(box) box.innerHTML='';
+}
+
+function isMobile(){
+  return /Android|iPhone|iPad|iPod|Mobile|HarmonyOS/i.test(navigator.userAgent) || window.innerWidth < 768;
+}
+
+function renderPlayer(m, d){
+  const box=$('d-player'), msg=$('d-playmsg');
+  destroyPlayer();
+  box.style.display='none'; msg.style.display='none';
+  const v=(d.videos&&d.videos[0])||'';
+  const assess=d.assess||{};
+  const isMob=isMobile();
+  $('d-play').style.display = isMob ? 'none' : '';   // PotPlayer 仅本机可用
+  if(!v){ msg.textContent='待下载，暂无视频文件'; msg.style.display='block'; return; }
+  if(!isMob) return;                                  // 本机走 PotPlayer
+
+  if(!assess.direct){
+    if(window.Hls && m && m.id){
+      msg.textContent='浏览器不原生支持此片源，正在后台转码为 HLS，首次加载约需十几秒…';
+      msg.style.display='block';
+      const video=document.createElement('video');
+      video.controls=true; video.autoplay=true; video.playsInline=true; video.preload='metadata';
+      video.style.cssText='width:100%;max-height:46vh;background:#000;border-radius:10px';
+      box.appendChild(video); box.style.display='block';
+      currentHls=new Hls();
+      currentHls.loadSource(`/api/hls/${m.id}/index.m3u8`);
+      currentHls.attachMedia(video);
+      currentHls.on(Hls.Events.ERROR,(ev,data)=>{
+        if(data && data.fatal){ msg.textContent='播放出错：'+(data.details||'转码失败，请返回本机用 PotPlayer 播放'); msg.style.display='block'; }
+      });
+    } else {
+      msg.textContent='此片源浏览器暂不支持直链（'+(assess.reason||'')+'），等待转码兜底；本机可用 PotPlayer 播放。';
+      msg.style.display='block';
+    }
+    return;
+  }
+
+  const subs=d.subtitles||[];
+  const sub=subs.find(s=>s.match)||subs[0];
+  let tracks='';
+  if(sub){
+    tracks=`<track kind="subtitles" label="字幕" srclang="zh" src="/api/subtitle?folder=${encodeURIComponent(d.folder)}&file=${encodeURIComponent(sub.file)}">`;
+  }
+  box.innerHTML=`<video controls autoplay playsinline preload="metadata" style="width:100%;max-height:46vh;background:#000;border-radius:10px">
+    <source src="/api/stream?folder=${encodeURIComponent(d.folder)}&video=${encodeURIComponent(v)}">${tracks}</video>`;
+  box.style.display='block';
 }
 
 async function loadAndApply(m, seq){
@@ -251,8 +309,8 @@ async function loadAndApply(m, seq){
   }
 }
 
-$('d-close').onclick=()=>$('mask').classList.remove('show');
-$('mask').onclick=e=>{ if(e.target===$('mask')) $('mask').classList.remove('show'); };
+$('d-close').onclick=()=>{ destroyPlayer(); $('mask').classList.remove('show'); };
+$('mask').onclick=e=>{ if(e.target===$('mask')){ destroyPlayer(); $('mask').classList.remove('show'); } };
 
 $('d-play').onclick=()=>{
   if(!current) return;

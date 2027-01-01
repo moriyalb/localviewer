@@ -10,7 +10,10 @@
 | `core.py` | 配置、数据库、目录名解析 |
 | `scanner.py` | 目录扫描与归属 |
 | `tmdb.py` | TMDB 检索、详情、缓存、海报代理 |
+| `player.py` | 路径安全校验、ffprobe 编码判定、字幕发现与 srt/ass/ssa→vtt、FFmpeg 定位 |
+| `transcode.py` | 按需 HLS 转码兜底（FFmpeg 实时切片、进程登记、空闲回收） |
 | `templates/index.html` | 前端页面 |
+| `static/hls.min.js` | 本地 hls.js（离线播放 HLS，不走公网 CDN） |
 | `archive_rules.json` | 独立片年份归档规则 |
 | `_dev/` | 开发 / 诊断 / 整理脚本（历史留档） |
 | `backup/movie_cache.zip` | 数据库 + 海报缓存备份（825 张海报 + cache.db） |
@@ -33,6 +36,25 @@
 | `potplayer` | PotPlayer 可执行文件路径 |
 | `video_ext` | 识别为视频的扩展名 |
 | `cache_interval_sec` / `cache_ttl_hours` / `cache_retry_cooldown_min` | 后台缓存节奏与重试冷却 |
+
+## 播放机制
+
+- **本机浏览器**：详情页保留 PotPlayer 按钮，直接调本机 PotPlayer 打开片源。
+- **手机 / 平板（局域网浏览器）**：内嵌播放器直接播放。
+  - 浏览器原生支持的片源（MP4/MOV/WebM + H.264 + AAC/MP3）走 `/api/stream` 直链分片（HTTP Range 206，可拖进度），外挂字幕经 `/api/subtitle` 转成 WebVTT 加载。
+  - 其余片源（MKV/AVI/RMVB、HEVC/AV1、AC3/DTS/FLAC 等）由后端 FFmpeg 实时转码为 HLS，前端用本地 hls.js 播放；转码并发上限 2，空闲 30 分钟自动回收进程与分片。
+- 编码判定优先用 ffprobe 读真实编码，探测不到再退回扩展名 + 文件名关键词粗判。
+
+## 依赖补充
+
+- Python 依赖：`flask requests waitress`。
+- 浏览器转码兜底需要 **FFmpeg 完整版**（含 `libx264`、`aac`、`ffprobe`）；程序自动从 PATH、WinGet Links/Packages、`third_party/ffmpeg/bin` 探测，无需手动配置。未装 FFmpeg 时直链播放不受影响，仅不兼容片源无法转码。
+
+## 已知局限
+
+- HLS 为"边转边播"的直播式切片，只能从开头顺序播放，拖到尚未转出的位置会无分片；后续可优化按需 seek。
+- ASS 特效字幕中的绘图 / 样式指令会被部分剥离，个别特效行可能显示残留；VobSub（idx/sub 图形字幕）浏览器暂不支持。
+- 长片 4K/REMUX 直链受局域网带宽限制，首版未做码率自适应。
 
 ## 说明
 
