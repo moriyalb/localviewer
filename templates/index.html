@@ -253,6 +253,28 @@ function isMobile(){
   return /Android|iPhone|iPad|iPod|Mobile|HarmonyOS/i.test(navigator.userAgent) || window.innerWidth < 768;
 }
 
+function pickSub(d){
+  const subs=d.subtitles||[];
+  return subs.find(s=>s.match)||subs[0]||null;
+}
+function subUrl(d, sub){
+  return '/api/subtitle?folder='+encodeURIComponent(d.folder)+'&file='+encodeURIComponent(sub.file);
+}
+function enableFirstTrack(video){
+  const show=()=>{ const ts=video.textTracks; if(ts&&ts.length){ ts[0].mode='showing'; } };
+  video.addEventListener('loadedmetadata', show);
+  setTimeout(show, 400);   // track 异步加载，稍后再补一次
+}
+function appendSubTrack(video, d){
+  const sub=pickSub(d);
+  if(!sub) return null;
+  const tr=document.createElement('track');
+  tr.kind='subtitles'; tr.label='字幕'; tr.srclang='zh'; tr.default=true;
+  tr.src=subUrl(d, sub);
+  video.appendChild(tr);
+  return tr;
+}
+
 function renderPlayer(m, d){
   const box=$('d-player'), msg=$('d-playmsg');
   destroyPlayer();
@@ -271,6 +293,8 @@ function renderPlayer(m, d){
       const video=document.createElement('video');
       video.controls=true; video.autoplay=true; video.playsInline=true; video.preload='metadata';
       video.style.cssText='width:100%;max-height:46vh;background:#000;border-radius:10px';
+      appendSubTrack(video, d);
+      enableFirstTrack(video);
       box.appendChild(video); box.style.display='block';
       currentHls=new Hls();
       currentHls.loadSource(`/api/hls/${m.id}/index.m3u8`);
@@ -285,14 +309,11 @@ function renderPlayer(m, d){
     return;
   }
 
-  const subs=d.subtitles||[];
-  const sub=subs.find(s=>s.match)||subs[0];
-  let tracks='';
-  if(sub){
-    tracks=`<track kind="subtitles" label="字幕" srclang="zh" src="/api/subtitle?folder=${encodeURIComponent(d.folder)}&file=${encodeURIComponent(sub.file)}">`;
-  }
+  const sub=pickSub(d);
+  const tracks=sub?`<track kind="subtitles" label="字幕" srclang="zh" default src="${subUrl(d, sub)}">`:'';
   box.innerHTML=`<video controls autoplay playsinline preload="metadata" style="width:100%;max-height:46vh;background:#000;border-radius:10px">
     <source src="/api/stream?folder=${encodeURIComponent(d.folder)}&video=${encodeURIComponent(v)}">${tracks}</video>`;
+  enableFirstTrack(box.querySelector('video'));
   box.style.display='block';
 }
 
