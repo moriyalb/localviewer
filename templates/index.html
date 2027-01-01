@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>本地影视库</title>
+<style>
+  :root{--bg:#f4f5f7;--card:#fff;--line:#e6e8ec;--text:#1f2329;--sub:#646a73;--accent:#2f6fed;--warn:#d97706;--radius:12px}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:"Microsoft YaHei",system-ui,sans-serif;background:var(--bg);color:var(--text)}
+  header{padding:16px 24px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+  .top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  h1{font-size:18px;margin-right:8px}
+  .count{color:var(--sub);font-size:13px}
+  .filters{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;align-items:center}
+  input,select,button{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--text)}
+  input#q{flex:1;min-width:180px}
+  button{cursor:pointer;background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.ghost{background:#fff;color:var(--text);border-color:var(--line)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:16px;padding:24px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;cursor:pointer;transition:.15s}
+  .card:hover{box-shadow:0 6px 18px rgba(0,0,0,.1);transform:translateY(-2px)}
+  .poster{width:100%;aspect-ratio:2/3;background:#d9dde3;display:flex;align-items:center;justify-content:center;color:#8a9099;font-size:13px;overflow:hidden}
+  .poster img{width:100%;height:100%;object-fit:cover}
+  .info{padding:10px 12px}
+  .title{font-size:14px;font-weight:600;line-height:1.35;margin-bottom:4px}
+  .meta{font-size:12px;color:var(--sub);display:flex;gap:8px;flex-wrap:wrap}
+  .tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:6px;background:#eef2ff;color:var(--accent)}
+  .todo{border-color:var(--warn)}
+  .badge-todo{background:#fef3e2;color:var(--warn)}
+  /* 弹窗 */
+  .mask{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:30;padding:20px}
+  .mask.show{display:flex}
+  .panel{background:#fff;border-radius:16px;max-width:860px;width:100%;max-height:88vh;overflow:auto;display:flex;gap:20px;padding:22px}
+  .p-poster{width:240px;flex-shrink:0}
+  .p-poster .poster{aspect-ratio:2/3;border-radius:10px}
+  .p-body{flex:1;min-width:0}
+  .p-body h2{font-size:22px;margin-bottom:6px}
+  .p-en{color:var(--sub);font-size:14px;margin-bottom:10px}
+  .p-row{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--sub);margin-bottom:10px}
+  .p-row b{color:var(--text)}
+  .p-genres{margin:8px 0}
+  .p-overview{font-size:14px;line-height:1.7;margin:12px 0}
+  .p-path{font-size:12px;color:var(--sub);word-break:break-all;background:#f4f5f7;padding:8px 10px;border-radius:8px;margin:10px 0}
+  .p-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  .vlist{margin-top:10px;font-size:13px}
+  .vlist div{padding:4px 0;color:var(--sub)}
+  .close{float:right;cursor:pointer;color:var(--sub);font-size:20px}
+  .empty{padding:60px;text-align:center;color:var(--sub)}
+  /* pending 骨架与动画 */
+  .skeleton{background:linear-gradient(90deg,#eef0f3 25%,#f7f8fa 37%,#eef0f3 63%);background-size:400% 100%;animation:shimmer 1.2s infinite;border-radius:8px}
+  @keyframes shimmer{0%{background-position:100% 0}100%{background-position:-100% 0}}
+  .spinner{width:15px;height:15px;border:2px solid #dbe2ea;border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;display:inline-block;vertical-align:-2px}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .pending{color:var(--sub);font-size:13px;display:flex;gap:8px;align-items:center;margin:12px 0}
+  .sk-line{height:13px;margin:8px 0}
+  .p-poster .skeleton{width:100%;height:100%}
+  /* ===== 响应式：平板 / 手机 ===== */
+  @media (max-width: 768px){
+    header{padding:12px 14px}
+    .top{gap:8px}
+    h1{font-size:16px}
+    .filters{gap:8px}
+    input#q{min-width:0;width:100%}
+    .filters select{flex:1;min-width:90px}
+    .grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px;padding:14px}
+    .panel{flex-direction:column;gap:14px;padding:16px;max-height:92vh}
+    .p-poster{width:150px;margin:0 auto}
+    .p-body h2{font-size:18px}
+  }
+  @media (max-width: 480px){
+    .grid{grid-template-columns:repeat(2,1fr);gap:10px;padding:10px}
+    .info{padding:8px 10px}
+    .title{font-size:13px}
+    .meta{font-size:11px}
+    .p-poster{width:120px}
+    .mask{padding:10px;align-items:flex-start}
+    .panel{border-radius:12px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>本地影视库</h1><span class="count" id="count"></span><span class="count" id="cache-status"></span>
+    <button class="ghost" id="btn-refresh">刷新扫描</button>
+  </div>
+  <div class="filters">
+    <input id="q" placeholder="搜索中文 / 英文 / 系列…">
+    <select id="f-year"><option value="">年份</option></select>
+    <select id="f-genre"><option value="">类型</option></select>
+    <select id="f-series"><option value="">系列/分组</option></select>
+    <select id="f-source"><option value="">来源目录</option></select>
+    <select id="f-todo">
+      <option value="all">全部</option>
+      <option value="0">已收藏</option>
+      <option value="1">待下载</option>
+    </select>
+  </div>
+</header>
+
+<div class="grid" id="grid"></div>
+<div class="empty" id="empty" style="display:none">没有匹配的影片</div>
+
+<div class="mask" id="mask">
+  <div class="panel">
+    <div class="p-poster"><div class="poster" id="d-poster"></div></div>
+    <div class="p-body">
+      <span class="close" id="d-close">×</span>
+      <h2 id="d-title"></h2>
+      <div class="p-en" id="d-en"></div>
+      <div class="p-row" id="d-row"></div>
+      <div class="p-genres" id="d-genres"></div>
+      <div class="p-overview" id="d-overview"></div>
+      <div class="p-path" id="d-path"></div>
+      <div class="vlist" id="d-videos"></div>
+      <div class="p-actions">
+        <button id="d-play">用 PotPlayer 播放</button>
+        <button class="ghost" id="d-copy">复制目录路径</button>
+        <button class="ghost" id="d-rematch">重新匹配 TMDB</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let current = null;
+let detailSeq = 0;
+
+function api(url){ return fetch(url).then(r=>r.json()); }
+
+async function loadOptions(){
+  const o = await api('/api/options');
+  const fill = (sel, arr) => { const el=$(sel); arr.forEach(v=>{const op=document.createElement('option');op.value=v;op.textContent=v;el.appendChild(op);}); };
+  fill('f-year', o.years); fill('f-genre', o.genres); fill('f-series', o.series);
+  const src=$('f-source'); o.sources.forEach(s=>{const op=document.createElement('option');op.value=s.key;op.textContent=s.label;src.appendChild(op);});
+}
+
+function qs(){
+  const p = new URLSearchParams();
+  const q=$('q').value.trim(); if(q) p.set('q',q);
+  if($('f-year').value) p.set('year',$('f-year').value);
+  if($('f-genre').value) p.set('genre',$('f-genre').value);
+  if($('f-series').value) p.set('series',$('f-series').value);
+  if($('f-source').value) p.set('source',$('f-source').value);
+  if($('f-todo').value!=='all') p.set('todo',$('f-todo').value);
+  return p.toString();
+}
+
+let allItems = []; const PAGE = 60; let rendered = 0;
+
+async function loadMovies(){
+  const d = await api('/api/movies?'+qs());
+  $('count').textContent = `共 ${d.count} 部`;
+  allItems = d.items; rendered = 0;
+  const grid=$('grid'); grid.innerHTML='';
+  $('empty').style.display = d.count? 'none':'block';
+  renderNext();
+}
+
+function appendCard(m){
+  const card=document.createElement('div');
+  card.className='card'+(m.is_todo?' todo':'');
+  const poster = m.poster_url ? `<img src="${m.poster_url}" loading="lazy" onerror="this.parentNode.textContent='无海报'">` : '无海报';
+  const genres=(m.genres_list||[]).slice(0,2).join(' / ');
+  card.innerHTML=`
+    <div class="poster">${poster}</div>
+    <div class="info">
+      <div class="title">${m.title_cn||'(未命名)'}</div>
+      <div class="meta">
+        <span>${m.year||'—'}</span>
+        ${m.rating?`<span>★ ${Number(m.rating).toFixed(1)}</span>`:''}
+        ${genres?`<span>${genres}</span>`:''}
+        ${m.is_todo?'<span class="tag badge-todo">待下载</span>':''}
+      </div>
+    </div>`;
+  card.onclick=()=>openDetail(m);
+  $('grid').appendChild(card);
+}
+
+function renderNext(){
+  const slice=allItems.slice(rendered, rendered+PAGE);
+  slice.forEach(appendCard);
+  rendered += slice.length;
+}
+
+window.addEventListener('scroll', ()=>{
+  if(window.innerHeight + window.scrollY >= document.body.scrollHeight - 200) renderNext();
+});
+
+function renderLocal(m){
+  $('d-poster').innerHTML = m.poster_url
+    ? `<img src="${m.poster_url}" style="width:100%;height:100%;object-fit:cover" onerror="this.parentNode.textContent='无海报'">`
+    : '<div class="skeleton"></div>';
+  $('d-title').textContent = m.title_cn || '(未命名)';
+  $('d-en').textContent = m.title_en || '';
+  $('d-row').innerHTML = `<span>年份 <b>${m.year||'—'}</b></span>`
+    + (m.rating?`<span>评分 <b>${Number(m.rating).toFixed(1)}</b></span>`:'')
+    + (m.genres_list||[]).map(g=>`<span class="tag">${g}</span>`).join(' ');
+  $('d-genres').innerHTML = '';
+  $('d-path').textContent = m.folder;
+  $('d-videos').innerHTML = (m.videos&&m.videos.length)
+    ? '<b>视频文件：</b><br>'+m.videos.map(v=>`<div>· ${v}</div>`).join('')
+    : '<span>待下载，暂无视频文件</span>';
+}
+
+function pendingMeta(){
+  $('d-row').insertAdjacentHTML('beforeend', '<span class="pending"><span class="spinner"></span>正在加载 TMDB 资料…</span>');
+  $('d-overview').innerHTML = '<div class="skeleton sk-line"></div><div class="skeleton sk-line" style="width:82%"></div><div class="skeleton sk-line" style="width:60%"></div>';
+}
+
+async function openDetail(m){
+  current = m;
+  const seq = ++detailSeq;
+  renderLocal(m);
+  pendingMeta();
+  $('mask').classList.add('show');
+  loadAndApply(m, seq);
+}
+
+function applyDetail(m, d){
+  current.videos = d.videos || [];
+  const meta = d.meta || {};
+  if(meta.poster_url) $('d-poster').innerHTML = `<img src="${meta.poster_url}" style="width:100%;height:100%;object-fit:cover">`;
+  $('d-title').textContent = meta.title || m.title_cn || '(未命名)';
+  $('d-en').textContent = m.title_en || '';
+  $('d-row').innerHTML = `
+    <span>年份 <b>${m.year||'—'}</b></span>
+    ${meta.rating?`<span>评分 <b>${Number(meta.rating).toFixed(1)}</b></span>`:''}
+    ${meta.runtime?`<span>时长 <b>${meta.runtime} 分钟</b></span>`:''}
+    ${meta.director?`<span>导演 <b>${meta.director}</b></span>`:''}
+    ${(meta.cast_list||[]).length?`<span>主演 <b>${meta.cast_list.slice(0,4).join('、')}</b></span>`:''}`;
+  $('d-genres').innerHTML = (meta.genres_list||[]).map(g=>`<span class="tag">${g}</span>`).join(' ');
+  $('d-overview').textContent = meta.overview || '暂无简介（未匹配到 TMDB 数据）。';
+  $('d-videos').innerHTML = current.videos.length
+    ? '<b>视频文件：</b><br>'+current.videos.map(v=>`<div>· ${v}</div>`).join('')
+    : '<span>待下载，暂无视频文件</span>';
+}
+
+async function loadAndApply(m, seq){
+  const d = await api('/api/movie/'+m.id);
+  if(seq !== detailSeq) return;
+  applyDetail(m, d);
+  // 未命中：后台正在异步补全，4 秒后自动再取一次刷新弹窗
+  if((d.meta||{}).matched !== 1){
+    setTimeout(()=>{
+      if(seq !== detailSeq) return;
+      api('/api/movie/'+m.id).then(d2=>{ if(seq===detailSeq) applyDetail(m, d2); });
+    }, 4000);
+  }
+}
+
+$('d-close').onclick=()=>$('mask').classList.remove('show');
+$('mask').onclick=e=>{ if(e.target===$('mask')) $('mask').classList.remove('show'); };
+
+$('d-play').onclick=()=>{
+  if(!current) return;
+  const v=(current.videos&&current.videos[0])||'';
+  fetch(`/api/play?folder=${encodeURIComponent(current.folder)}&video=${encodeURIComponent(v)}`).then(r=>r.json()).then(d=>{
+    if(!d.ok) alert(d.msg||'播放失败');
+  });
+};
+$('d-copy').onclick=()=>{ navigator.clipboard.writeText(current.folder).then(()=>alert('路径已复制')); };
+$('d-rematch').onclick=async()=>{
+  if(!current) return;
+  await fetch('/api/meta/refresh/'+current.id);
+  openDetail(current);
+};
+
+$('btn-refresh').onclick=async()=>{ await api('/api/refresh'); loadMovies(); };
+['q','f-year','f-genre','f-series','f-source','f-todo'].forEach(id=>{
+  $(id).addEventListener('input',loadMovies); $(id).addEventListener('change',loadMovies);
+});
+
+async function loadCacheStatus(){
+  try{
+    const s = await api('/api/cache/status');
+    $('cache-status').textContent = `元数据已缓存 ${s.cached}/${s.total}（剩余 ${s.pending}）` + (s.last ? ` · 最近：${s.last}` : '');
+  }catch(e){}
+}
+
+loadOptions().then(loadMovies);
+loadCacheStatus();
+setInterval(loadCacheStatus, 15000);
+</script>
+</body>
+</html>

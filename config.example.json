@@ -1,0 +1,19 @@
+{
+  "tmdb_api_key": "",
+  "tmdb_token": "",
+  "tmdb_language": "zh-CN",
+  "proxy": "http://127.0.0.1:7897",
+  "image_base": "https://image.tmdb.org/t/p/w500",
+  "potplayer": "C:\\Program Files\\DAUM\\PotPlayer\\PotPlayerMini64.exe",
+  "roots": [
+    "E:\\电影",
+    "E:\\系列电影",
+    "E:\\漫画宇宙电影",
+    "Y:\\电影"
+  ],
+  "video_ext": [".mkv", ".mp4", ".avi", ".mov", ".wmv", ".flv", ".ts", ".m4v", ".rmvb"],
+  "db_path": "data/cache.db",
+  "cache_interval_sec": 10,
+  "cache_ttl_hours": 24,
+  "cache_retry_cooldown_min": 60
+}

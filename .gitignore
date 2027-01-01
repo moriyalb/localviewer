@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# 运行时数据（海报/数据库由 backup/movie_cache.zip 备份）
+data/
+*.log
+diag.txt
+
+# 含 TMDB 凭证，不入库；复制为 config.json 并填写
+config.json
+
+# 临时/系统
+Thumbs.db
+.DS_Store

@@ -1,0 +1,57 @@
+{
+  "note": "E:\\迅雷下载\\Movie 新下载影片归档规则。分类需先经 TMDB/片名识别，再按本规则落点；视频、字幕、Subs 等原始文件名一律不改。",
+  "source_dir": "E:\\迅雷下载\\Movie",
+  "year_rule": {
+    "description": "独立片按年份归入 E:\\电影；year <= 2010 按 5 年一档(1995/2000/2005/2010)，year > 2010 每年一个目录",
+    "bucket_5yr_max_year": 2010,
+    "bucket_step": 5,
+    "annual_min_year": 2011
+  },
+  "naming": {
+    "standalone": "{year}.{English}.{中文}",
+    "mcu": "M{seq}.{year}.{English}.{中文}",
+    "dc_animated": "DC.x.{year}.{English}.{中文}",
+    "series_dir": "{首年}.{English}.{中文}系列",
+    "todo": "TODO.待下载.{year}.{English}.{中文}",
+    "keep_source_filename": true,
+    "note": "目录内视频/字幕/Subs/torrent 保留原始资源名；裸视频先建对应目录再放入。"
+  },
+  "targets": {
+    "marvel_mcu": "E:\\漫画宇宙电影\\Marvel's Universe",
+    "dceu": "E:\\漫画宇宙电影\\DC's Universe",
+    "dc_movie": "E:\\漫画宇宙电影\\DC's Movie",
+    "marvel_other": "E:\\漫画宇宙电影\\Marvel's Other",
+    "xmen": "E:\\漫画宇宙电影\\X-Men",
+    "series_animation": "E:\\系列电影\\1_动画",
+    "standalone_animation": "E:\\系列电影\\1_动画\\0_独立动画片",
+    "series_other": "E:\\系列电影\\2_其他",
+    "epic": "E:\\系列电影\\0_史诗（仅收口碑佳、著名的系列作品；按系列名望归类，与题材无关，不收独立片）",
+    "standalone_film": "E:\\电影\\{year}"
+  },
+  "series_map": [
+    {"keywords": ["toy story", "玩具总动员"], "target": "E:\\系列电影\\1_动画\\1995.Toy.Story.玩具总动员系列"},
+    {"keywords": ["kung fu panda", "功夫熊猫"], "target": "E:\\系列电影\\1_动画\\2008.Kung.Fu.Panda.功夫熊猫系列"},
+    {"keywords": ["despicable me", "minions", "小黄人", "神偷奶爸"], "target": "E:\\系列电影\\1_动画\\2010.Despicable.Me.小黄人系列"},
+    {"keywords": ["ice age", "冰河世纪", "冰川时代"], "target": "E:\\系列电影\\1_动画\\2002.Ice.Age.冰河世纪系列"},
+    {"keywords": ["detective conan", "名侦探柯南", "柯南剧场版"], "target": "E:\\系列电影\\1_动画\\1997.Detective.Conan.名侦探柯南剧场版系列"},
+    {"keywords": ["shrek", "怪物史莱克"], "target": "E:\\系列电影\\1_动画\\2001.Shrek.怪物史莱克系列"},
+    {"keywords": ["monsters inc", "怪兽电力公司"], "target": "E:\\系列电影\\1_动画\\2001.Monsters.Inc.怪兽电力公司系列"},
+    {"keywords": ["the incredibles", "超人总动员"], "target": "E:\\系列电影\\1_动画\\2004.The.Incredibles.超人总动员系列"},
+    {"keywords": ["cars", "赛车总动员"], "target": "E:\\系列电影\\1_动画\\2006.Cars.赛车总动员系列"},
+    {"keywords": ["how to train your dragon", "驯龙高手"], "target": "E:\\系列电影\\1_动画\\2010.How.to.Train.Your.Dragon.驯龙高手系列"},
+    {"keywords": ["star wars", "mandalorian", "星球大战", "曼达洛"], "target": "E:\\系列电影\\1977.Star.Wars.星球大战系列"},
+    {"keywords": ["star trek", "星际旅行"], "target": "E:\\系列电影\\1979.Star.Trek.星际旅行系列"},
+    {"keywords": ["harry potter", "fantastic beasts", "哈利波特", "神奇动物"], "target": "E:\\系列电影\\2001.Harry.Potter.哈利波特系列"},
+    {"keywords": ["alien", "铁血战士", "predator", "异形"], "target": "E:\\系列电影\\2_其他\\1979.Alien.异形"},
+    {"keywords": ["mad max", "疯狂的麦克斯"], "target": "E:\\系列电影\\2_其他\\1979.Mad.Max.疯狂的麦克斯系列"},
+    {"keywords": ["indiana jones", "夺宝奇兵"], "target": "E:\\系列电影\\2_其他\\1981.Indiana.Jones.夺宝奇兵系列"}
+  ],
+  "marvel_mcu_keywords": ["iron man", "avengers", "thor", "captain america", "hulk", "black widow", "doctor strange", "guardians of the galaxy", "spider-man", "ant-man", "black panther", "eternal", "shang-chi", "loki", "falcon"],
+  "classification_order": [
+    "1. 漫威/DC 宇宙片 -> 漫画宇宙电影对应子目录（MCU/DC 宇宙/独立电影/其他/X战警）",
+    "2. 已知系列片 -> 系列电影对应系列目录（1_动画 / 2_其他 / 一级专属系列）；口碑佳、著名的系列可入 0_史诗",
+    "3. 独立动画长片 -> 1_动画\\0_独立动画片",
+    "4. 其余独立片（真人/纪录/伪纪录等类型混放，不按类型细分）-> E:\\电影\\对应年份目录",
+    "5. 0_史诗 按系列名望归类，与题材无关；独立片不进 0_史诗"
+  ]
+}

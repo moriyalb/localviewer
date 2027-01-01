@@ -1,0 +1,41 @@
+# localviewer · 本地影视库
+
+本机 Python + Flask 小工具：扫描本地硬盘里的影片 / 系列，浏览器内浏览、筛选、查看详情；元数据按需从 TMDB 拉取并本地缓存。支持局域网（手机 / 平板）访问。
+
+## 目录结构
+
+| 路径 | 说明 |
+|---|---|
+| `app.py` | Flask 服务与接口 |
+| `core.py` | 配置、数据库、目录名解析 |
+| `scanner.py` | 目录扫描与归属 |
+| `tmdb.py` | TMDB 检索、详情、缓存、海报代理 |
+| `templates/index.html` | 前端页面 |
+| `archive_rules.json` | 独立片年份归档规则 |
+| `_dev/` | 开发 / 诊断 / 整理脚本（历史留档） |
+| `backup/movie_cache.zip` | 数据库 + 海报缓存备份（825 张海报 + cache.db） |
+| `run.bat` / `stop.bat` / `service.vbs` | 前台启动 / 停止 / 常驻后台启动 |
+
+## 首次恢复部署
+
+1. 安装 Python 3.10，依赖：`flask requests waitress`。
+2. 复制配置模板：`config.example.json` → `config.json`，填入自己的 TMDB `tmdb_api_key` / `tmdb_token`；按本机实际修改 `roots`、`potplayer`、`proxy`。
+3. 恢复缓存：解压 `backup/movie_cache.zip` 到程序目录 `data/`（得到 `data/cache.db` 和 `data/posters/`）。
+4. 双击 `run.bat` 前台启动，或用 `service.vbs` 常驻后台；默认 http://127.0.0.1:5000 ，局域网用本机 WLAN IP 访问。
+
+## 配置项（config.json）
+
+| 字段 | 说明 |
+|---|---|
+| `roots` | 扫描的根目录列表 |
+| `proxy` | 访问 TMDB / 海报图床的本地代理 |
+| `tmdb_api_key` / `tmdb_token` | TMDB 凭证（不入库，见 .gitignore） |
+| `potplayer` | PotPlayer 可执行文件路径 |
+| `video_ext` | 识别为视频的扩展名 |
+| `cache_interval_sec` / `cache_ttl_hours` / `cache_retry_cooldown_min` | 后台缓存节奏与重试冷却 |
+
+## 说明
+
+- 影片年份、中英文片名由本地目录名解析；简介、主演、类型、评分、海报来自 TMDB，个人本机非商用使用。
+- `data/`（运行时数据库、海报、日志）不进 git；最新缓存通过 `backup/movie_cache.zip` 备份。
+- `config.json` 含凭证，已被 `.gitignore` 排除，仓库内只保留脱敏模板。
